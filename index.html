@@ -900,6 +900,30 @@ table.dist-table tr:hover td { background: #f7faf8; }
 }
 .dist-wrap { overflow-x: auto; max-height: 480px; overflow-y: auto; }
 
+
+/* Reforço das grelhas no documento impresso/PDF */
+@media print {
+  #previewOverlay .doc-table {
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+  }
+  #previewOverlay .doc-table th,
+  #previewOverlay .doc-table td {
+    border: 1px solid #222 !important;
+    outline: none !important;
+    color: #111 !important;
+  }
+  #previewOverlay .doc-table th {
+    border: 1.4px solid #111 !important;
+    font-weight: 700 !important;
+  }
+  #previewOverlay .doc-table tr:nth-child(even) td,
+  #previewOverlay .doc-table .tot {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
 </style>
 </head>
 <body>
