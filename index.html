@@ -1530,10 +1530,11 @@ async function init() {
     const nomeNormalizado = normalizarTexto(data.nome);
     const utilizadorAutorizado =
       nomeNormalizado.startsWith("nuno") ||
-      nomeNormalizado.startsWith("ewerton");
+      nomeNormalizado.startsWith("ewerton") ||
+      String(user.email || "").toLowerCase() === "antonio.caseiro@coopsintra.pt";
 
     if (!utilizadorAutorizado) {
-      acessoNegado("O módulo Gerar Encomenda está autorizado apenas para Nuno e Ewerton.");
+      acessoNegado("O módulo Gerar Encomenda está autorizado apenas para utilizadores autorizados da Central / Compras.");
       return;
     }
 
