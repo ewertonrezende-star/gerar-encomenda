@@ -2015,8 +2015,26 @@ async function obterEncomendaSalva() {
   return data || null;
 }
 
-function aplicarEncomendaSalva(dadosBase, dadosSalvos) {
+function identificadorVersaoMapa(mapa) {
+  if (!mapa) return "";
+  // O updated_at também muda quando o mesmo mapa é novamente guardado.
+  return JSON.stringify([
+    String(mapa.id || ""),
+    String(mapa.updated_at || ""),
+    String(mapa.created_at || "")
+  ]);
+}
+
+function aplicarEncomendaSalva(dadosBase, dadosSalvos, mapaRefAtual) {
   if (!Array.isArray(dadosSalvos) || !dadosSalvos.length) return dadosBase;
+
+  // Um rascunho só pode ser recuperado para a mesma versão exata do mapa.
+  // Registos antigos sem esta marca também são descartados uma única vez.
+  const mapaRefSalvo = dadosSalvos.find(l => l && l._mapa_ref)?._mapa_ref || "";
+  if (!mapaRefAtual || mapaRefSalvo !== mapaRefAtual) {
+    console.info("Rascunho anterior reiniciado: o mapa foi carregado ou guardado novamente.");
+    return dadosBase;
+  }
 
   const zero = { central: 0, albarraque: 0, arneiro: 0, colares: 0, memmartins: 0, sabugo: 0, sintra: 0 };
   const basePorCodigo = new Map(dadosBase.map(l => [String(l.codigo), l]));
@@ -2086,6 +2104,7 @@ async function gravarEncomenda() {
       fornecedor_key: fornecedorKey,
       fornecedor_label: obterMetaFornecedor(categoria, fornecedorKey).label || fornecedorKey,
       linhas: linhas.map(linha => ({
+        _mapa_ref: identificadorVersaoMapa(mapaAtual),
         codigo: linha.codigo,
         artigo: linha.artigo,
         orig: linha.orig,
@@ -2170,8 +2189,9 @@ async function carregarEncomenda(silencioso = false) {
       .sort((a, b) => a.codigo.localeCompare(b.codigo, undefined, { numeric: true }));
 
     const encomendaSalva = await obterEncomendaSalva();
+    const mapaRefAtual = identificadorVersaoMapa(mapa);
     linhas = encomendaSalva
-      ? aplicarEncomendaSalva(dadosBase, encomendaSalva.linhas)
+      ? aplicarEncomendaSalva(dadosBase, encomendaSalva.linhas, mapaRefAtual)
       : dadosBase;
 
     const estadoGravacao = document.getElementById("saveStatus");
