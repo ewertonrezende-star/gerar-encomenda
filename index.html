@@ -1976,8 +1976,16 @@ function quantidadeFinal(valor) {
 
 function descricaoDoArtigo(lojaData, codigo) {
   const desc = lojaData && lojaData.descVendas && lojaData.descVendas[codigo];
-  if (typeof desc === "string") return desc;
-  if (desc && typeof desc === "object") return desc.descricao || desc.desc || desc.nome || "";
+  if (typeof desc === "string" && desc.trim()) return desc;
+  if (desc && typeof desc === "object") {
+    const descricao = desc.descricao || desc.desc || desc.nome || "";
+    if (descricao) return descricao;
+  }
+
+  // Exceção pontual: artigo sem descrição no ficheiro de vendas da loja.
+  if (String(codigo) === "21321158") {
+    return "Selecçao 115 frangos p/carne 2ª fase 5kg migalha";
+  }
   return "";
 }
 
