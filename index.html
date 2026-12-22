@@ -2578,11 +2578,11 @@ async function imprimirEncomenda() {
 
 function opcoesPDF(nome) {
   return {
-    margin: [8, 8, 8, 8],
+    margin: 0,
     filename: nome || "Encomenda_COOPSINTRA.pdf",
     image: { type: "jpeg", quality: 0.98 },
     html2canvas: {
-      scale: 2,
+      scale: 1.5,
       useCORS: true,
       allowTaint: true,
       logging: false,
@@ -2591,17 +2591,108 @@ function opcoesPDF(nome) {
       scrollY: 0
     },
     jsPDF: { unit: "mm", format: "a4", orientation: "landscape", compress: true },
-    pagebreak: {
-      mode: ["css", "legacy"],
-      avoid: [".doc-header", ".doc-meta", ".doc-aviso", ".doc-lojas", ".doc-table tr", ".doc-footer"]
-    }
+    pagebreak: { mode: ["css", "legacy"], before: ".pdf-page + .pdf-page" }
   };
 }
 
-/**
- * PDF a partir da pré-visualização correcta (a que o utilizador já vê).
- * Sem clone off-screen — evitava o corte à esquerda no PDF/e-mail.
+/*
+ * Monta páginas próprias apenas para html2pdf. Cada página recebe novamente
+ * o cabeçalho das colunas; a impressão nativa continua a usar o documento original.
  */
+function prepararPaginasPDF(body) {
+  const originalHTML = body.innerHTML;
+  const cabecalho = body.querySelector(".doc-header");
+  const meta = body.querySelector(".doc-meta");
+  const aviso = body.querySelector(".doc-aviso");
+  const lojas = body.querySelector(".doc-lojas");
+  const tabela = body.querySelector(".doc-table");
+  const rodape = body.querySelector(".doc-footer");
+
+  if (!cabecalho || !tabela || !tabela.tHead || !tabela.tBodies.length) {
+    throw new Error("Não foi possível preparar a paginação do PDF.");
+  }
+
+  const linhasTabela = Array.from(tabela.tBodies[0].rows);
+  const paginas = document.createElement("div");
+  paginas.className = "pdf-pages";
+  paginas.style.cssText = "width:1122px;margin:0;padding:0;background:#fff;";
+
+  let paginaAtual = null;
+  let areaTabela = null;
+  let paginaNumero = 0;
+
+  function novaPagina() {
+    paginaNumero++;
+    const pagina = document.createElement("div");
+    pagina.className = "doc-body pdf-grid pdf-page";
+    pagina.style.cssText = [
+      "display:block!important;position:relative!important;box-sizing:border-box!important;",
+      "width:1122px!important;height:794px!important;min-height:794px!important;max-height:794px!important;",
+      "padding:30px!important;margin:0!important;overflow:hidden!important;background:#fff!important;",
+      "page-break-after:always!important;break-after:page!important;"
+    ].join("");
+
+    const conteudo = document.createElement("div");
+    conteudo.style.cssText = "height:674px;max-height:674px;overflow:hidden;";
+
+    conteudo.appendChild(cabecalho.cloneNode(true));
+    if (paginaNumero === 1) {
+      if (meta) conteudo.appendChild(meta.cloneNode(true));
+      if (aviso) conteudo.appendChild(aviso.cloneNode(true));
+      if (lojas) conteudo.appendChild(lojas.cloneNode(true));
+    }
+
+    const tabelaPagina = tabela.cloneNode(false);
+    tabelaPagina.appendChild(tabela.querySelector("colgroup").cloneNode(true));
+    tabelaPagina.appendChild(tabela.tHead.cloneNode(true));
+    const tbodyPagina = document.createElement("tbody");
+    tabelaPagina.appendChild(tbodyPagina);
+    conteudo.appendChild(tabelaPagina);
+
+    pagina.appendChild(conteudo);
+    paginas.appendChild(pagina);
+    paginaAtual = pagina;
+    areaTabela = { conteudo, tbody: tbodyPagina };
+    return areaTabela;
+  }
+
+  novaPagina();
+  linhasTabela.forEach(linha => {
+    let clone = linha.cloneNode(true);
+    areaTabela.tbody.appendChild(clone);
+    if (areaTabela.conteudo.scrollHeight > areaTabela.conteudo.clientHeight + 1) {
+      areaTabela.tbody.removeChild(clone);
+      novaPagina();
+      clone = linha.cloneNode(true);
+      areaTabela.tbody.appendChild(clone);
+      if (areaTabela.conteudo.scrollHeight > areaTabela.conteudo.clientHeight + 1) {
+        throw new Error("Uma linha da encomenda excede o espaço disponível numa página PDF.");
+      }
+    }
+  });
+
+  if (rodape) {
+    const rodapeClone = rodape.cloneNode(true);
+    rodapeClone.style.cssText += ";height:52px;max-height:52px;overflow:hidden;margin-top:8px;";
+    paginaAtual.appendChild(rodapeClone);
+    if (paginaAtual.scrollHeight > paginaAtual.clientHeight + 1) {
+      paginaAtual.removeChild(rodapeClone);
+      const nova = novaPagina();
+      rodapeClone.style.marginTop = "0";
+      paginaAtual.appendChild(rodapeClone);
+    }
+  }
+
+  body.innerHTML = "";
+  body.style.cssText += ";padding:0!important;margin:0!important;width:1122px!important;max-width:none!important;background:#fff!important;";
+  body.appendChild(paginas);
+  return () => {
+    body.innerHTML = originalHTML;
+    body.removeAttribute("style");
+  };
+}
+
+/** Gera o PDF paginado, sem alterar a função de impressão do navegador. */
 async function gerarPDF() {
   const { body } = prepararDocumentoEncomenda(true);
   const forn = obterMetaFornecedor(categoria, fornecedorKey);
@@ -2609,24 +2700,28 @@ async function gerarPDF() {
   showAlert("A gerar PDF A4 horizontal…", "info");
 
   const toolbar = document.querySelector("#previewOverlay .preview-toolbar");
+  const estiloOriginal = body.getAttribute("style");
+  let restaurarDocumento = null;
   body.classList.add("pdf-grid");
   try {
     await esperarImagensDocumento(body);
     await esperarRenderDocumento();
     if (toolbar) toolbar.style.display = "none";
+    restaurarDocumento = prepararPaginasPDF(body);
+    await esperarRenderDocumento();
 
-    await html2pdf()
-      .set(opcoesPDF(nome))
-      .from(body)
-      .save();
+    await html2pdf().set(opcoesPDF(nome)).from(body).save();
 
-    showAlert("PDF gerado com o mesmo layout da pré-visualização.", "ok");
+    showAlert("PDF gerado com cabeçalho repetido em todas as páginas.", "ok");
     const modal = document.getElementById("modalPosPdf");
     if (modal) modal.classList.add("show");
   } catch (err) {
     console.error("Erro ao gerar PDF:", err);
     showAlert("Não foi possível gerar o PDF. Tente novamente.", "warn");
   } finally {
+    if (restaurarDocumento) restaurarDocumento();
+    if (estiloOriginal === null) body.removeAttribute("style");
+    else body.setAttribute("style", estiloOriginal);
     body.classList.remove("pdf-grid");
     if (toolbar) toolbar.style.display = "";
   }
@@ -2638,19 +2733,22 @@ async function gerarPdfBase64() {
   const fileName = "Encomenda_" + (forn ? forn.label.replace(/[^a-zA-Z0-9]/g, "_") : "Fornecedor") + "_" + new Date().toISOString().slice(0,10) + ".pdf";
 
   const toolbar = document.querySelector("#previewOverlay .preview-toolbar");
+  const estiloOriginal = body.getAttribute("style");
+  let restaurarDocumento = null;
   body.classList.add("pdf-grid");
   try {
     await esperarImagensDocumento(body);
     await esperarRenderDocumento();
     if (toolbar) toolbar.style.display = "none";
+    restaurarDocumento = prepararPaginasPDF(body);
+    await esperarRenderDocumento();
 
-    const dataUri = await html2pdf()
-      .set(opcoesPDF(fileName))
-      .from(body)
-      .outputPdf("datauristring");
-
+    const dataUri = await html2pdf().set(opcoesPDF(fileName)).from(body).outputPdf("datauristring");
     return { fileName, base64: dataUri.split(",")[1] || dataUri };
   } finally {
+    if (restaurarDocumento) restaurarDocumento();
+    if (estiloOriginal === null) body.removeAttribute("style");
+    else body.setAttribute("style", estiloOriginal);
     body.classList.remove("pdf-grid");
     if (toolbar) toolbar.style.display = "";
   }
