@@ -2615,7 +2615,7 @@ function prepararPaginasPDF(body) {
   const linhasTabela = Array.from(tabela.tBodies[0].rows);
   const paginas = document.createElement("div");
   paginas.className = "pdf-pages";
-  paginas.style.cssText = "width:1122px;margin:0;padding:0;background:#fff;";
+  paginas.style.cssText = "width:1120px;margin:0;padding:0;background:#fff;";
 
   let paginaAtual = null;
   let areaTabela = null;
@@ -2627,13 +2627,13 @@ function prepararPaginasPDF(body) {
     pagina.className = "doc-body pdf-grid pdf-page";
     pagina.style.cssText = [
       "display:block!important;position:relative!important;box-sizing:border-box!important;",
-      "width:1122px!important;height:794px!important;min-height:794px!important;max-height:794px!important;",
-      "padding:30px!important;margin:0!important;overflow:hidden!important;background:#fff!important;",
+      "width:1120px!important;height:760px!important;min-height:760px!important;max-height:760px!important;",
+      "padding:24px!important;margin:0!important;overflow:hidden!important;background:#fff!important;",
       "page-break-after:always!important;break-after:page!important;"
     ].join("");
 
     const conteudo = document.createElement("div");
-    conteudo.style.cssText = "height:674px;max-height:674px;overflow:hidden;";
+    conteudo.style.cssText = "height:640px;max-height:640px;overflow:hidden;";
 
     conteudo.appendChild(cabecalho.cloneNode(true));
     if (paginaNumero === 1) {
@@ -2688,7 +2688,7 @@ function prepararPaginasPDF(body) {
   paginaAtual.style.breakAfter = "auto";
 
   body.innerHTML = "";
-  body.style.cssText += ";padding:0!important;margin:0!important;width:1122px!important;max-width:none!important;background:#fff!important;";
+  body.style.cssText += ";padding:0!important;margin:0!important;width:1120px!important;max-width:none!important;background:#fff!important;";
   body.appendChild(paginas);
   return () => {
     body.innerHTML = originalHTML;
