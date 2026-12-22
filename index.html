@@ -901,7 +901,21 @@ table.dist-table tr:hover td { background: #f7faf8; }
 .dist-wrap { overflow-x: auto; max-height: 480px; overflow-y: auto; }
 
 
-/* Reforço das grelhas no documento impresso/PDF */
+/* Reforço das grelhas no documento impresso e nos PDFs gerados */
+.doc-body.pdf-grid .doc-table {
+  border-collapse: collapse !important;
+  border-spacing: 0 !important;
+}
+.doc-body.pdf-grid .doc-table th,
+.doc-body.pdf-grid .doc-table td {
+  border: 1px solid #222 !important;
+  outline: none !important;
+  color: #111 !important;
+}
+.doc-body.pdf-grid .doc-table th {
+  border: 1.4px solid #111 !important;
+  font-weight: 700 !important;
+}
 @media print {
   #previewOverlay .doc-table {
     border-collapse: collapse !important;
@@ -2595,6 +2609,7 @@ async function gerarPDF() {
   showAlert("A gerar PDF A4 horizontal…", "info");
 
   const toolbar = document.querySelector("#previewOverlay .preview-toolbar");
+  body.classList.add("pdf-grid");
   try {
     await esperarImagensDocumento(body);
     await esperarRenderDocumento();
@@ -2612,6 +2627,7 @@ async function gerarPDF() {
     console.error("Erro ao gerar PDF:", err);
     showAlert("Não foi possível gerar o PDF. Tente novamente.", "warn");
   } finally {
+    body.classList.remove("pdf-grid");
     if (toolbar) toolbar.style.display = "";
   }
 }
@@ -2622,6 +2638,7 @@ async function gerarPdfBase64() {
   const fileName = "Encomenda_" + (forn ? forn.label.replace(/[^a-zA-Z0-9]/g, "_") : "Fornecedor") + "_" + new Date().toISOString().slice(0,10) + ".pdf";
 
   const toolbar = document.querySelector("#previewOverlay .preview-toolbar");
+  body.classList.add("pdf-grid");
   try {
     await esperarImagensDocumento(body);
     await esperarRenderDocumento();
@@ -2634,6 +2651,7 @@ async function gerarPdfBase64() {
 
     return { fileName, base64: dataUri.split(",")[1] || dataUri };
   } finally {
+    body.classList.remove("pdf-grid");
     if (toolbar) toolbar.style.display = "";
   }
 }
