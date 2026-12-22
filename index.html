@@ -2677,11 +2677,15 @@ function prepararPaginasPDF(body) {
     paginaAtual.appendChild(rodapeClone);
     if (paginaAtual.scrollHeight > paginaAtual.clientHeight + 1) {
       paginaAtual.removeChild(rodapeClone);
-      const nova = novaPagina();
+      novaPagina();
       rodapeClone.style.marginTop = "0";
       paginaAtual.appendChild(rodapeClone);
     }
   }
+
+  // Não criar uma página em branco depois da última página do documento.
+  paginaAtual.style.pageBreakAfter = "auto";
+  paginaAtual.style.breakAfter = "auto";
 
   body.innerHTML = "";
   body.style.cssText += ";padding:0!important;margin:0!important;width:1122px!important;max-width:none!important;background:#fff!important;";
