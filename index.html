@@ -2244,7 +2244,8 @@ async function carregarEncomenda(silencioso = false) {
     document.getElementById("btnEmail").disabled = !temPedidos || !(forn.emails && forn.emails.length);
     document.getElementById("tableTitle").textContent = "Encomenda para " + (forn.label || fornecedorKey);
 
-    const dataMapa = mapa.created_at ? new Date(mapa.created_at).toLocaleString("pt-PT") : "—";
+    const dataAtualizacaoMapa = mapa.updated_at || mapa.created_at;
+    const dataMapa = dataAtualizacaoMapa ? new Date(dataAtualizacaoMapa).toLocaleString("pt-PT") : "—";
     document.getElementById("tableMeta").textContent =
       "Fornecedor: " + (forn.codigo ? forn.codigo + " – " : "") +
       (forn.label || fornecedorKey) +
